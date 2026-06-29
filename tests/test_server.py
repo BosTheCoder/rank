@@ -58,6 +58,12 @@ def test_pairwise_flow(tmp_path: Path):
     assert len(store.data["comparisons"]) == 1
 
 
+def test_pairwise_bad_winner_400(tmp_path: Path):
+    client, _ = _setup(tmp_path, mode="pairwise")
+    r = client.post("/api/pair", json={"a": "a.png", "b": "b.png", "winner": "draw"})
+    assert r.status_code == 400
+
+
 def test_export_writes_report(tmp_path: Path):
     client, _ = _setup(tmp_path)
     client.post("/api/rate", json={"id": "a.png", "field": "score", "value": 4})

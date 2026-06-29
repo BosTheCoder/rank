@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import socket
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 
 from . import elo as elo_mod
 from .report import write_report
@@ -95,12 +96,12 @@ def create_app(store, folder: Path, mode: str, item_ids: list[str]) -> FastAPI:
     @app.post("/api/pair")
     def post_pair(body: dict):
         a, b, winner = body["a"], body["b"], body["winner"]
+        if winner not in {"a", "b", "="}:
+            raise HTTPException(status_code=400, detail="bad winner")
         elos, _ = _elo_state(store, [a, b])
         ra, rb = elo_mod.update(elos[a], elos[b], winner)
         store.set_field(a, "elo", ra)
         store.set_field(b, "elo", rb)
-        from datetime import datetime, timezone
-
         ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         store.record_comparison(a, b, {"a": a, "b": b, "=": "="}[winner], ts)
         return {"ok": True}
