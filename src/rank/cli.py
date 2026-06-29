@@ -85,7 +85,9 @@ def finalize_report(store: Store, mode: str, item_ids: list) -> Path:
 
 @app.command()
 def run(
-    path: Path = typer.Argument(Path.cwd, help="Folder of images (default: cwd)."),
+    path: Optional[Path] = typer.Argument(
+        None, help="Folder of images (default: current directory).", show_default=False
+    ),
     mode: str = typer.Option("swipe", help=f"One of: {', '.join(MODES)}"),
     captions: Optional[Path] = typer.Option(None, help="Captions sidecar file."),
     filter: Optional[str] = typer.Option(None, help="Subset filter, e.g. bucket=yes."),
@@ -100,6 +102,8 @@ def run(
     if mode not in MODES:
         typer.echo(f"Unknown mode {mode!r}; choose from {MODES}.")
         raise typer.Exit(code=1)
+
+    path = path or Path.cwd()
 
     import socket
     import uvicorn
