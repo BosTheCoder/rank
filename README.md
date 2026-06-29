@@ -93,7 +93,7 @@ Press <kbd>?</kbd> in the app for a full list. Every action is reachable from th
 | Mode | Keys |
 |------|------|
 | swipe | `1`…`N` (or `←` `↓` `→` / `j` `k` `l`) → buckets |
-| score | `1`…`N` → score · type in the note field |
+| score | `1`…`N` → score · `n` focus note field (`Esc` to leave) |
 | pairwise | `←` left wins · `→` right wins · `=` / `space` draw |
 | listwise | `←` `→` (`j` `k`) move focus · `1`…`N` assign tier · `0` / `` ` `` unranked · drag with the mouse too |
 | anywhere | `e` export report · `?` toggle help |

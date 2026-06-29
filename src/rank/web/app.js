@@ -99,7 +99,10 @@ function scoreIt(id, s) {
 // ---- pairwise ----
 function renderPair() {
   api.pair().then((p) => {
-    if (p.done) return done();
+    if (p.done) {
+      window._pairPick = null;
+      return done();
+    }
     app().innerHTML =
       `<div class="pair">` +
       `<figure data-side="a"><img class="shot" src="/img/${encodeURIComponent(p.a.id)}"/><figcaption class="caption"><kbd>←</kbd> ${esc(p.a.caption || p.a.id)}</figcaption></figure>` +
@@ -223,7 +226,7 @@ const SHORTCUTS = {
   },
   score: () => [
     [`1–${STATE.meta.scale_max}`, "set score"],
-    ["click note field", "add an optional note"],
+    ["n", "focus the note field (Esc to leave)"],
   ],
   pairwise: () => [
     ["←", "left image wins"],
@@ -281,6 +284,7 @@ function keys(e) {
     if (b.length === 3) { map.ArrowDown = b[1]; map.k = b[1]; }
     if (map[e.key]) choose(STATE.items[idx].id, map[e.key]);
   } else if (STATE.mode === "score" && idx < STATE.items.length) {
+    if (e.key === "n") { e.preventDefault(); const note = el("note"); if (note) note.focus(); return; }
     const n = Number(e.key);
     if (n >= 1 && n <= STATE.meta.scale_max) scoreIt(STATE.items[idx].id, n);
   } else if (STATE.mode === "pairwise" && window._pairPick) {

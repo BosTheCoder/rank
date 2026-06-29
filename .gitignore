@@ -6,3 +6,5 @@ uv.lock
 .superpowers/
 examples/sample-images/
 examples/.demo-*/
+dist/
+*.egg-info/
