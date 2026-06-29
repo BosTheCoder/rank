@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -23,6 +25,11 @@ class Store:
         self.data = data
         self.now = now
         self.warnings: list[str] = []
+        # Reentrant so a public mutator can hold the lock while calling save().
+        # The web UI fires several rate calls at once (e.g. tier + rank), which
+        # FastAPI runs on a threadpool — serialise mutation + write to avoid both
+        # corrupt JSON and a temp-file race.
+        self._lock = threading.RLock()
 
     @classmethod
     def open(
@@ -66,36 +73,52 @@ class Store:
         return store
 
     def save(self) -> None:
-        self.data["meta"]["updated"] = self.now()
-        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self.path)
+        with self._lock:
+            self.data["meta"]["updated"] = self.now()
+            payload = json.dumps(self.data, indent=2, ensure_ascii=False)
+            # Unique temp file in the target dir → atomic replace with no
+            # collision when two saves overlap.
+            fd, tmp = tempfile.mkstemp(
+                dir=self.path.parent, prefix=".rank-", suffix=".tmp"
+            )
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(payload)
+                os.replace(tmp, self.path)
+            except BaseException:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+                raise
 
     def sync_items(self, filenames: list[str], captions: dict[str, str]) -> None:
-        present = set(filenames)
-        items = self.data["items"]
-        for name in filenames:
-            entry = items.setdefault(name, {})
-            entry["missing"] = False
-            if name in captions:
-                entry["caption"] = captions[name]
-            elif "caption" not in entry:
-                entry["caption"] = None
-        for name, entry in items.items():
-            if name not in present:
-                entry["missing"] = True
-        self.save()
+        with self._lock:
+            present = set(filenames)
+            items = self.data["items"]
+            for name in filenames:
+                entry = items.setdefault(name, {})
+                entry["missing"] = False
+                if name in captions:
+                    entry["caption"] = captions[name]
+                elif "caption" not in entry:
+                    entry["caption"] = None
+            for name, entry in items.items():
+                if name not in present:
+                    entry["missing"] = True
+            self.save()
 
     def set_field(self, item_id: str, field: str, value) -> None:
-        self.data["items"].setdefault(item_id, {})[field] = value
-        self.save()
+        with self._lock:
+            self.data["items"].setdefault(item_id, {})[field] = value
+            self.save()
 
     def record_comparison(self, a: str, b: str, winner: str, ts: str) -> None:
-        self.data["comparisons"].append({"a": a, "b": b, "winner": winner, "ts": ts})
-        self.save()
+        with self._lock:
+            self.data["comparisons"].append({"a": a, "b": b, "winner": winner, "ts": ts})
+            self.save()
 
     def add_mode_run(self, mode: str) -> None:
-        runs = self.data["meta"].setdefault("modes_run", [])
-        if mode not in runs:
-            runs.append(mode)
-        self.save()
+        with self._lock:
+            runs = self.data["meta"].setdefault("modes_run", [])
+            if mode not in runs:
+                runs.append(mode)
+            self.save()
