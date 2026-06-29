@@ -159,6 +159,7 @@ function renderList() {
 function done() {
   app().innerHTML = `<div class="caption">Done. <button id="exp2">Export report</button></div>`;
   el("exp2").addEventListener("click", doExport);
+  doExport();
 }
 
 function doExport() {
@@ -169,7 +170,11 @@ function keys(e) {
   if (!STATE) return;
   if (STATE.mode === "swipe" && idx < STATE.items.length) {
     const b = STATE.meta.buckets;
-    const map = { ArrowLeft: b[0], j: b[0], ArrowDown: b[1], k: b[1], ArrowRight: b[2], l: b[2] };
+    // digit keys 1..N select bucket by index
+    const n = Number(e.key);
+    if (n >= 1 && n <= b.length) { choose(STATE.items[idx].id, b[n - 1]); return; }
+    const map = { ArrowLeft: b[0], j: b[0], ArrowRight: b[b.length - 1], l: b[b.length - 1] };
+    if (b.length === 3) { map.ArrowDown = b[1]; map.k = b[1]; }
     if (map[e.key]) choose(STATE.items[idx].id, map[e.key]);
   } else if (STATE.mode === "score" && idx < STATE.items.length) {
     const n = Number(e.key);
