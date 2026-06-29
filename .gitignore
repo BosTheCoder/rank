@@ -4,3 +4,5 @@ __pycache__/
 uv.lock
 .pytest_cache/
 .superpowers/
+examples/sample-images/
+examples/.demo-*/
