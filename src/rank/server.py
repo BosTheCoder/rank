@@ -13,6 +13,9 @@ from .report import write_report
 
 WEB_DIR = Path(__file__).parent / "web"
 RATE_FIELDS = {"bucket", "score", "tier", "rank", "note"}
+# Local single-user tool whose web assets are tiny and may be edited between runs;
+# never let the browser serve a stale UI.
+_NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
 _RATING_KEYS = ["caption", "bucket", "score", "elo", "tier", "rank", "note"]
 
 
@@ -45,14 +48,14 @@ def create_app(store, folder: Path, mode: str, item_ids: list[str]) -> FastAPI:
 
     @app.get("/")
     def index():
-        return FileResponse(WEB_DIR / "index.html")
+        return FileResponse(WEB_DIR / "index.html", headers=_NO_CACHE)
 
     @app.get("/static/{name}")
     def static(name: str):
         target = (WEB_DIR / name).resolve()
         if WEB_DIR.resolve() not in target.parents or not target.exists():
             raise HTTPException(status_code=404)
-        return FileResponse(target)
+        return FileResponse(target, headers=_NO_CACHE)
 
     @app.get("/img/{item_id}")
     def img(item_id: str):

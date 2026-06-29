@@ -7,13 +7,24 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header>
+  <div class="bg"></div>
+  <header class="glass">
     <span id="title">rank</span>
     <span id="progress"></span>
-    <button id="export">Export report</button>
+    <span class="spacer"></span>
+    <button id="help-btn" title="Keyboard shortcuts (?)">?</button>
+    <button id="export" class="primary" title="Export report (e)">Export <kbd>e</kbd></button>
   </header>
   <main id="app">Loading…</main>
-  <div id="toast" hidden></div>
+  <div id="hints" class="glass"></div>
+  <div id="toast" class="glass" hidden></div>
+  <div id="help" hidden>
+    <div class="help-card glass">
+      <h2>Keyboard shortcuts</h2>
+      <div id="help-body"></div>
+      <p class="dim">Press <kbd>?</kbd> or <kbd>Esc</kbd> to close.</p>
+    </div>
+  </div>
   <script src="/static/app.js"></script>
 </body>
 </html>
