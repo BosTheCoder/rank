@@ -1,0 +1,66 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from rank.store import Store, DEFAULTS
+from rank.server import create_app
+
+
+def _clock():
+    return "2026-06-29T00:00:00Z"
+
+
+def _setup(tmp_path: Path, mode="score"):
+    (tmp_path / "a.png").write_bytes(b"\x89PNG\r\n")
+    (tmp_path / "b.png").write_bytes(b"\x89PNG\r\n")
+    store = Store.open(tmp_path / "rank.json", folder=str(tmp_path), defaults=DEFAULTS, now=_clock)
+    store.sync_items(["a.png", "b.png"], {"a.png": "Alpha"})
+    app = create_app(store, tmp_path, mode, ["a.png", "b.png"])
+    return TestClient(app), store
+
+
+def test_state_lists_items(tmp_path: Path):
+    client, _ = _setup(tmp_path)
+    r = client.get("/api/state")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["mode"] == "score"
+    ids = [i["id"] for i in data["items"]]
+    assert ids == ["a.png", "b.png"]
+
+
+def test_rate_persists(tmp_path: Path):
+    client, store = _setup(tmp_path)
+    r = client.post("/api/rate", json={"id": "a.png", "field": "score", "value": 4})
+    assert r.status_code == 200
+    assert store.data["items"]["a.png"]["score"] == 4
+
+
+def test_rate_rejects_bad_field(tmp_path: Path):
+    client, _ = _setup(tmp_path)
+    r = client.post("/api/rate", json={"id": "a.png", "field": "elo", "value": 9})
+    assert r.status_code == 400
+
+
+def test_img_served_and_traversal_blocked(tmp_path: Path):
+    client, _ = _setup(tmp_path)
+    assert client.get("/img/a.png").status_code == 200
+    assert client.get("/img/../rank.json").status_code in (404, 400)
+
+
+def test_pairwise_flow(tmp_path: Path):
+    client, store = _setup(tmp_path, mode="pairwise")
+    pair = client.get("/api/pair").json()
+    assert set(pair.keys()) >= {"a", "b"}
+    r = client.post("/api/pair", json={"a": "a.png", "b": "b.png", "winner": "a"})
+    assert r.status_code == 200
+    assert store.data["items"]["a.png"]["elo"] > store.data["items"]["b.png"]["elo"]
+    assert len(store.data["comparisons"]) == 1
+
+
+def test_export_writes_report(tmp_path: Path):
+    client, _ = _setup(tmp_path)
+    client.post("/api/rate", json={"id": "a.png", "field": "score", "value": 4})
+    r = client.post("/api/export")
+    assert r.status_code == 200
+    assert (tmp_path / "rank-report.md").exists()
