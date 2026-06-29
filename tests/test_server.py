@@ -70,3 +70,20 @@ def test_export_writes_report(tmp_path: Path):
     r = client.post("/api/export")
     assert r.status_code == 200
     assert (tmp_path / "rank-report.md").exists()
+
+
+def test_export_respects_working_set(tmp_path: Path):
+    """Export must only include items from the item_ids working set, not the full store."""
+    (tmp_path / "a.png").write_bytes(b"\x89PNG\r\n")
+    (tmp_path / "b.png").write_bytes(b"\x89PNG\r\n")
+    store = Store.open(tmp_path / "rank.json", folder=str(tmp_path), defaults=DEFAULTS, now=_clock)
+    store.sync_items(["a.png", "b.png"], {})
+    # Build app with only a.png in the working set
+    app = create_app(store, tmp_path, "score", ["a.png"])
+    client = TestClient(app)
+    client.post("/api/rate", json={"id": "a.png", "field": "score", "value": 5})
+    r = client.post("/api/export")
+    assert r.status_code == 200
+    report = (tmp_path / "rank-report.md").read_text()
+    assert "a.png" in report
+    assert "b.png" not in report

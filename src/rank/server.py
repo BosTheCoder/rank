@@ -109,7 +109,8 @@ def create_app(store, folder: Path, mode: str, item_ids: list[str]) -> FastAPI:
     @app.post("/api/export")
     def export():
         out = store.path.parent / "rank-report.md"
-        write_report(out, store.data["items"], mode, store.data["meta"])
+        subset = {i: store.data["items"][i] for i in item_ids if i in store.data["items"]}
+        write_report(out, subset, mode, store.data["meta"])
         return {"path": str(out)}
 
     return app

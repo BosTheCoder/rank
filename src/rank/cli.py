@@ -35,8 +35,6 @@ def prepare(
     out_dir.mkdir(parents=True, exist_ok=True)
     store = Store.open(out_dir / "rank.json", folder=str(folder), defaults=DEFAULTS)
     store.sync_items(filenames, caps)
-    store.add_mode_run(mode)
-
     warnings = list(store.warnings) + cap_warnings
     try:
         item_ids = apply_filter(store.data["items"], filter_expr)
@@ -49,6 +47,7 @@ def prepare(
     if not item_ids:
         typer.echo(f"--filter {filter_expr!r} matched 0 items; nothing to do.")
         raise typer.Exit(code=1)
+    store.add_mode_run(mode)
     return store, folder, item_ids, warnings
 
 
@@ -67,6 +66,7 @@ def run(
         typer.echo(f"Unknown mode {mode!r}; choose from {MODES}.")
         raise typer.Exit(code=1)
 
+    import socket
     import uvicorn
 
     from .server import create_app, find_free_port
@@ -75,7 +75,16 @@ def run(
     for w in warnings:
         typer.echo(f"warning: {w}")
 
-    chosen = port or find_free_port(host)
+    if port is not None:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind((host, port))
+        except OSError:
+            typer.echo(f"Port {port} is already in use.")
+            raise typer.Exit(code=1)
+        chosen = port
+    else:
+        chosen = find_free_port(host)
     app_obj = create_app(store, folder, mode, item_ids)
     url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{chosen}/"
     typer.echo(f"rank: {len(item_ids)} items · mode={mode} · {url}")
