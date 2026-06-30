@@ -87,3 +87,25 @@ def test_export_respects_working_set(tmp_path: Path):
     report = (tmp_path / "rank-report.md").read_text()
     assert "a.png" in report
     assert "b.png" not in report
+
+
+def test_img_serves_nested_path(tmp_path: Path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.png").write_bytes(b"\x89PNG\r\n")
+    store = Store.open(tmp_path / "rank.json", folder=str(tmp_path), defaults=DEFAULTS, now=_clock)
+    store.sync_items(["sub/deep.png"], {})
+    app = create_app(store, tmp_path, "score", ["sub/deep.png"])
+    client = TestClient(app)
+    assert client.get("/img/sub/deep.png").status_code == 200
+
+
+def test_img_nested_traversal_blocked(tmp_path: Path):
+    (tmp_path / "secret.txt").write_text("nope")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.png").write_bytes(b"\x89PNG\r\n")
+    store = Store.open(tmp_path / "rank.json", folder=str(tmp_path), defaults=DEFAULTS, now=_clock)
+    store.sync_items(["sub/deep.png"], {})
+    # Put a traversal string in the working set so the membership check can't be what saves us.
+    app = create_app(store, tmp_path, "score", ["sub/deep.png", "sub/../secret.txt"])
+    client = TestClient(app)
+    assert client.get("/img/sub/../secret.txt").status_code in (404, 400)

@@ -57,12 +57,12 @@ def create_app(store, folder: Path, mode: str, item_ids: list[str]) -> FastAPI:
             raise HTTPException(status_code=404)
         return FileResponse(target, headers=_NO_CACHE)
 
-    @app.get("/img/{item_id}")
+    @app.get("/img/{item_id:path}")
     def img(item_id: str):
         if item_id not in id_set:
             raise HTTPException(status_code=404)
-        target = folder / item_id
-        if not target.exists():
+        target = (folder / item_id).resolve()
+        if folder.resolve() not in target.parents or not target.is_file():
             raise HTTPException(status_code=404)
         return FileResponse(target)
 
