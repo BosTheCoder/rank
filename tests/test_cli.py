@@ -67,3 +67,21 @@ def test_finalize_report_writes_working_set(tmp_path: Path):
     content = path.read_text(encoding="utf-8")
     assert "a.png" in content
     assert "b.png" not in content
+
+
+def test_prepare_recursive_discovers_subfolders(tmp_path: Path):
+    (tmp_path / "top.png").write_bytes(b"x")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.png").write_bytes(b"x")
+
+    store, folder, ids, _ = prepare(tmp_path, "swipe", None, None, None, recursive=True)
+    assert ids == ["sub/deep.png", "top.png"]
+
+
+def test_prepare_default_is_flat(tmp_path: Path):
+    (tmp_path / "top.png").write_bytes(b"x")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.png").write_bytes(b"x")
+
+    store, folder, ids, _ = prepare(tmp_path, "swipe", None, None, None)
+    assert ids == ["top.png"]

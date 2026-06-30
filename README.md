@@ -122,6 +122,8 @@ Drop a `captions.{json,yaml,csv}` next to your images (keyed by filename) and ea
 { "img_0001.jpg": "pred: cat (0.82)", "img_0002.jpg": "pred: dog (0.91)" }
 ```
 
+When using `--recursive`, caption keys must be the folder-relative path (e.g. `"sub/deep.png"` not `"deep.png"`).
+
 The helper `scripts/captions_from_fits.py` builds one from a markdown numbered list.
 
 ## Options
@@ -131,6 +133,7 @@ rank [PATH]
   --mode {swipe,score,pairwise,listwise}   # default: swipe
   --captions FILE        # captions sidecar (else autodetected)
   --filter EXPR          # operate on a subset, e.g. bucket=yes
+  -r, --recursive        # recurse into subfolders; item IDs become paths (e.g. sub/deep.png)
   --buckets a,b,c        # override swipe buckets (default: no,maybe,yes)
   --tiers S,A,B,C,F      # override listwise tiers
   --scale N              # override score scale max (default: 5)

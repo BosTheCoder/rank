@@ -23,16 +23,17 @@ def prepare(
     captions_file: Optional[Path],
     filter_expr: Optional[str],
     out: Optional[Path],
+    recursive: bool = False,
     buckets: Optional[List[str]] = None,
     tiers: Optional[List[str]] = None,
     scale: Optional[int] = None,
 ):
     folder = Path(path)
-    images = find_images(folder)
+    images = find_images(folder, recursive=recursive)
     if not images:
         typer.echo(f"No images found in {folder} (looked for png/jpg/jpeg/webp/gif).")
         raise typer.Exit(code=1)
-    filenames = [p.name for p in images]
+    filenames = images
     caps, cap_warnings = load_captions(folder, captions_file)
 
     out_dir = Path(out) if out else folder
@@ -95,6 +96,7 @@ def run(
     port: Optional[int] = typer.Option(None, help="Port (default: first free from 8770)."),
     host: str = typer.Option("127.0.0.1", help="Bind host. 0.0.0.0 to expose."),
     no_open: bool = typer.Option(False, "--no-open", help="Don't open the browser."),
+    recursive: bool = typer.Option(False, "--recursive", "-r", help="Recurse into subfolders."),
     buckets: Optional[str] = typer.Option(None, help="Comma-separated bucket labels, e.g. no,maybe,yes."),
     tiers: Optional[str] = typer.Option(None, help="Comma-separated tier labels, e.g. S,A,B,C,F."),
     scale: Optional[int] = typer.Option(None, help="Max score for score mode."),
@@ -115,6 +117,7 @@ def run(
 
     store, folder, item_ids, warnings = prepare(
         path, mode, captions, filter, out,
+        recursive=recursive,
         buckets=parsed_buckets, tiers=parsed_tiers, scale=scale,
     )
     for w in warnings:
