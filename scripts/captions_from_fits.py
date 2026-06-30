@@ -35,7 +35,7 @@ def main() -> None:
 
     fits = parse_fits(Path(args.fits))
     images = find_images(Path(args.folder))
-    mapping = {img.name: fits[i] for i, img in enumerate(images) if i < len(fits)}
+    mapping = {img: fits[i] for i, img in enumerate(images) if i < len(fits)}
     out = Path(args.out) if args.out else Path(args.folder) / "captions.json"
     out.write_text(json.dumps(mapping, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Wrote {out} ({len(mapping)} captions)")

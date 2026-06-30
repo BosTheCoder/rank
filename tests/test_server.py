@@ -109,3 +109,21 @@ def test_img_nested_traversal_blocked(tmp_path: Path):
     app = create_app(store, tmp_path, "score", ["sub/deep.png", "sub/../secret.txt"])
     client = TestClient(app)
     assert client.get("/img/sub/../secret.txt").status_code in (404, 400)
+
+
+def test_img_symlink_escape_blocked(tmp_path: Path):
+    # A symlink whose target is OUTSIDE the served folder must be refused by the
+    # resolve() guard, even though the id is in the working set and the URL has no
+    # '..' for the client to normalise away. This reaches the guard's reject branch.
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("nope")
+    served = tmp_path / "served"
+    served.mkdir()
+    (served / "ok.png").write_bytes(b"\x89PNG\r\n")
+    (served / "escape").symlink_to(outside, target_is_directory=True)
+    store = Store.open(served / "rank.json", folder=str(served), defaults=DEFAULTS, now=_clock)
+    store.sync_items(["ok.png"], {})
+    app = create_app(store, served, "score", ["ok.png", "escape/secret.txt"])
+    client = TestClient(app)
+    assert client.get("/img/escape/secret.txt").status_code in (404, 400)

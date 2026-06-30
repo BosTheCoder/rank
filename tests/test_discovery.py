@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pathlib import Path
 
 from rank.discovery import find_images, IMAGE_EXTS
